@@ -7,9 +7,15 @@ import json
 import time
 from datetime import UTC, datetime
 
-from mcp.server.fastmcp import FastMCP
+try:
+    from mcp.server.mcpserver import MCPServer
+except ModuleNotFoundError as exc:
+    if exc.name != "mcp.server.mcpserver":
+        raise
+    # MCP SDK 1.x exposed the same decorator and transport API as FastMCP.
+    from mcp.server.fastmcp import FastMCP as MCPServer
 
-mcp = FastMCP("Synology NAS")
+mcp = MCPServer("Synology NAS")
 
 
 def ttl_cache(seconds: float):

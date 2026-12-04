@@ -11,6 +11,7 @@ jobs:
     strategy:
       matrix:
         python-version: ["3.11", "3.12"]
+        mcp-version: ["mcp[cli]>=1,<2", "mcp[cli]>=2,<3"]
     steps:
       - uses: actions/checkout@v4
 
@@ -22,7 +23,7 @@ jobs:
       - name: Install
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev]"
+          pip install -e ".[dev]" "${{ matrix.mcp-version }}"
 
       - name: Lint (ruff)
         run: ruff check synology_mcp tests
