@@ -149,8 +149,13 @@ async def _collect() -> list[dict]:
     fnmap = _module_map()
     out = []
     for t in listed:
-        props = (t.inputSchema or {}).get("properties", {})
-        req = set((t.inputSchema or {}).get("required", []))
+        # Tool fields use camelCase in MCP SDK 1.x and snake_case in 2.x.
+        input_schema = getattr(t, "input_schema", None)
+        if input_schema is None:
+            input_schema = getattr(t, "inputSchema", None)
+        input_schema = input_schema or {}
+        props = input_schema.get("properties", {})
+        req = set(input_schema.get("required", []))
         params = [
             {"name": pn, "type": pp.get("type", "any"),
              "required": pn in req, "default": pp.get("default")}
