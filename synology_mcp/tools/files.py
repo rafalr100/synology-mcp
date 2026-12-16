@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 
 from .. import api
 from ..app import check, fmt, mcp, ts
@@ -111,19 +112,27 @@ async def get_directory_size(path: str) -> str:
     taskid = start.get("taskid")
     if not taskid:
         return fmt(start)
-    for _ in range(120):
-        status = check(await api.call("SYNO.FileStation.DirSize", "status", version=1, taskid=taskid))
-        if status.get("finished"):
-            total = int(status.get("total_size", 0) or 0)
-            return fmt({
-                "path": path,
-                "total_size_bytes": total,
-                "total_size_gb": round(total / 1024 ** 3, 2),
-                "num_files": status.get("num_file"),
-                "num_dirs": status.get("num_dir"),
-            })
-        await asyncio.sleep(0.5)
-    return fmt({"error": "directory size calculation timed out"})
+    # DSM expects the task id as a JSON string; a bare id gets error 599 ("no such task").
+    quoted = json.dumps(taskid)
+    try:
+        for _ in range(120):
+            status = check(await api.call("SYNO.FileStation.DirSize", "status", version=1, taskid=quoted))
+            if status.get("finished"):
+                total = int(status.get("total_size", 0) or 0)
+                return fmt({
+                    "path": path,
+                    "total_size_bytes": total,
+                    "total_size_gb": round(total / 1024 ** 3, 2),
+                    "num_files": status.get("num_file"),
+                    "num_dirs": status.get("num_dir"),
+                })
+            await asyncio.sleep(0.5)
+        return fmt({"error": "directory size calculation timed out"})
+    finally:
+        try:
+            await api.call("SYNO.FileStation.DirSize", "stop", version=1, taskid=quoted)
+        except Exception:
+            pass
 
 
 @mcp.tool()
