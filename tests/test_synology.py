@@ -130,3 +130,28 @@ async def test_get_system_info_formats_fields():
     assert out["hostname"] == "nas-test"
     assert out["uptime"] == "1d 1h 1m"
     assert out["temperature_c"] == 47
+
+
+async def test_get_directory_size_quotes_taskid():
+    from synology_mcp.tools import files
+
+    calls = []
+
+    def handler(request):
+        p = _params(request)
+        if p["api"] == "SYNO.API.Auth":
+            return _ok({"sid": "S"})
+        if p["api"] == "SYNO.FileStation.DirSize":
+            calls.append(p["method"])
+            if p["method"] == "start":
+                return _ok({"taskid": "DirSize_1"})
+            if p["taskid"] != '"DirSize_1"':
+                return _err(599)  # what DSM 7.2 answers to a bare task id
+            return _ok({"finished": True, "total_size": 2 * 1024 ** 3, "num_file": 3, "num_dir": 1})
+        return _err(102)
+
+    install_handler(handler)
+    out = json.loads(await files.get_directory_size("/share/folder"))
+    assert out["total_size_bytes"] == 2 * 1024 ** 3
+    assert out["num_files"] == 3
+    assert calls == ["start", "status", "stop"]
